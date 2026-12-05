@@ -1,5 +1,5 @@
 /* pkgWork/announce/publish.wxss —— 教师端：职能蓝主题 */
-.page { min-height: 100vh; background: var(--bg-page); padding: 0 var(--space-lg) 160rpx; }
+.page { min-height: 100vh; background: var(--bg-page); padding: 0 var(--space-lg) calc(200rpx + env(safe-area-inset-bottom)); }
 
 .block {
   margin-top: var(--space-md);

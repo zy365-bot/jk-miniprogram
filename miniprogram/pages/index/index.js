@@ -3,6 +3,24 @@ const { announce, contest, learn, auth } = require('../../services/index');
 const { getProfile, isVerified, isTeacher } = require('../../utils/auth');
 const { fromNow } = require('../../utils/util');
 
+/** 名称归一化：去掉空白/引号/标点，便于首页展示名与赛事库名称比对 */
+function normalizeName(s) {
+  return String(s || '').replace(/[\s“”"'‘’·・\-—_()（）《》、,，.。:：;；]/g, '').toLowerCase();
+}
+
+/** 从赛事库里挑出与 keys 匹配的赛事 id */
+function pickContestId(all, keys) {
+  if (!all || !all.length || !keys || !keys.length) return '';
+  for (let i = 0; i < keys.length; i++) {
+    const key = normalizeName(keys[i]);
+    if (!key) continue;
+    const exact = all.find((c) => normalizeName(c.name) === key);
+    const hit = exact || all.find((c) => normalizeName(c.name).indexOf(key) >= 0);
+    if (hit) return hit._id;
+  }
+  return '';
+}
+
 Page({
   data: {
     loading: true,
@@ -15,21 +33,21 @@ Page({
     pendingCount: 0,
     todoTaskCount: 0,
     banners: [
-      { image: '/assets/banners/070c67f5df116df9bf2be554777c98b2.jpg', title: '全国大学生机械创新设计大赛' },
-      { image: '/assets/banners/23af9bf43bbd31dcac2e4f6d5d7dd96c.jpg', title: '蓝桥杯全国软件和信息技术大赛' },
-      { image: '/assets/banners/58bb4bc4a1330880fd9300a42f0aee7d.jpg', title: '挑战杯全国大学生课外学术科技作品竞赛' },
-      { image: '/assets/banners/a6ad261507aedd2d11af5e93a52622ab.jpg', title: '全国大学生信息安全竞赛' },
-      { image: '/assets/banners/c30b7b01ce30b9947391cc9344adc7ec.jpg', title: '三创赛' }
+      { image: '/assets/banners/070c67f5df116df9bf2be554777c98b2.jpg', title: '全国大学生机械创新设计大赛', match: '机械创新设计大赛' },
+      { image: '/assets/banners/23af9bf43bbd31dcac2e4f6d5d7dd96c.jpg', title: '蓝桥杯全国软件和信息技术大赛', match: '蓝桥杯' },
+      { image: '/assets/banners/58bb4bc4a1330880fd9300a42f0aee7d.jpg', title: '挑战杯全国大学生课外学术科技作品竞赛', match: '课外学术科技作品竞赛' },
+      { image: '/assets/banners/a6ad261507aedd2d11af5e93a52622ab.jpg', title: '全国大学生信息安全竞赛', match: '全国大学生信息安全竞赛' },
+      { image: '/assets/banners/c30b7b01ce30b9947391cc9344adc7ec.jpg', title: '三创赛', match: '创新创意及创业挑战赛' }
     ],
     recommends: [
-      { image: '/assets/contest-covers/0d73e8b8d962588c159b2b1be694315b.jpg', name: '全国大学生信息安全竞赛', desc: 'CTF 攻防 · 网络安全实战', tag: '信息安全' },
-      { image: '/assets/contest-covers/3c6ab311f6b1513d9e58b6dbd71de5ea.jpg', name: '全国大学生数学建模竞赛', desc: '以数建模 · 以理服人', tag: '数学建模' },
-      { image: '/assets/contest-covers/5c246adb767ad205359f0a5325405224.jpg', name: '全国大学生物联网设计竞赛', desc: '万物互联 · 智创未来', tag: '物联网' },
-      { image: '/assets/contest-covers/7c3b676dec0ea6a2a5efd034f2c0aac2.jpg', name: '全国大学生计算机设计大赛', desc: '数字创意 · 设计创新', tag: '计算机设计' },
-      { image: '/assets/contest-covers/7d4703072eb8c00e0ac382e1afbbf103.jpg', name: 'CCPC 中国大学生程序设计竞赛', desc: '以算法会友 · 以实力争锋', tag: '算法竞赛' },
-      { image: '/assets/contest-covers/7f20fde16648a56a944405a39bba7d19.jpg', name: '挑战杯全国大学生课外学术科技作品竞赛', desc: '科技创新的"奥林匹克"', tag: '科技创新' },
-      { image: '/assets/contest-covers/d4f99304fb6591486b9a8faa54df11e2.jpg', name: 'ACM-ICPC 国际大学生程序设计竞赛', desc: '算法巅峰 · 全球高校对决', tag: '算法竞赛' },
-      { image: '/assets/contest-covers/ef07e34da90ebebd7de87ae41b8d4d98.jpg', name: '全国大学生智能汽车竞赛', desc: '智能驾驶 · 极速竞技', tag: '智能汽车' }
+      { image: '/assets/contest-covers/0d73e8b8d962588c159b2b1be694315b.jpg', name: '全国大学生信息安全竞赛', desc: 'CTF 攻防 · 网络安全实战', tag: '信息安全', match: '全国大学生信息安全竞赛' },
+      { image: '/assets/contest-covers/3c6ab311f6b1513d9e58b6dbd71de5ea.jpg', name: '全国大学生数学建模竞赛', desc: '以数建模 · 以理服人', tag: '数学建模', match: '全国大学生数学建模竞赛' },
+      { image: '/assets/contest-covers/5c246adb767ad205359f0a5325405224.jpg', name: '全国大学生物联网设计竞赛', desc: '万物互联 · 智创未来', tag: '物联网', match: '全国大学生物联网设计竞赛' },
+      { image: '/assets/contest-covers/7c3b676dec0ea6a2a5efd034f2c0aac2.jpg', name: '全国大学生计算机设计大赛', desc: '数字创意 · 设计创新', tag: '计算机设计', match: '大学生计算机设计大赛' },
+      { image: '/assets/contest-covers/7d4703072eb8c00e0ac382e1afbbf103.jpg', name: 'CCPC 中国大学生程序设计竞赛', desc: '以算法会友 · 以实力争锋', tag: '算法竞赛', match: 'CCPC 中国大学生程序设计竞赛' },
+      { image: '/assets/contest-covers/7f20fde16648a56a944405a39bba7d19.jpg', name: '挑战杯全国大学生课外学术科技作品竞赛', desc: '科技创新的"奥林匹克"', tag: '科技创新', match: '课外学术科技作品竞赛' },
+      { image: '/assets/contest-covers/d4f99304fb6591486b9a8faa54df11e2.jpg', name: 'ACM-ICPC 国际大学生程序设计竞赛', desc: '算法巅峰 · 全球高校对决', tag: '算法竞赛', match: 'ACM-ICPC' },
+      { image: '/assets/contest-covers/ef07e34da90ebebd7de87ae41b8d4d98.jpg', name: '全国大学生智能汽车竞赛', desc: '智能驾驶 · 极速竞技', tag: '智能汽车', match: '全国大学生智能汽车竞赛' }
     ]
   },
 
@@ -86,14 +104,27 @@ Page({
     }
   },
 
-  /** 赛事总数（底部浮窗展示用） */
+  /** 赛事总数（底部浮窗展示用）+ 为首页推荐/轮播绑定真实赛事 id */
   async loadContestTotal() {
     try {
-      const res = await contest.list({ page: 1, size: 1 });
+      const res = await contest.list({ page: 1, size: 200 });
+      const all = res.list || [];
       this.setData({ contestTotal: res.total || 0 });
+      this.applyContestIds(all);
     } catch (e) {
       this.setData({ contestTotal: 0 });
     }
+  },
+
+  /** 按名称把推荐项匹配到赛事库；库里没有的项直接隐藏，避免"点进去与实际不符" */
+  applyContestIds(all) {
+    const bind = (list) => list
+      .map((item) => Object.assign({}, item, { contestId: pickContestId(all, [item.match, item.name, item.title]) }))
+      .filter((item) => !!item.contestId);
+    this.setData({
+      banners: bind(this.data.banners),
+      recommends: bind(this.data.recommends)
+    });
   },
 
   /** 学生待完成的学习任务数 */
@@ -165,14 +196,24 @@ Page({
     wx.navigateTo({ url: '/pkgWork/log/edit' });
   },
 
-  onBannerTap() {
-    // 暂时跳竞赛库；以后想按赛事精确跳转再改这里
-    wx.switchTab({ url: '/pages/contest/contest' });
+  /** 轮播图 / 推荐赛事：精确跳到对应赛事详情 */
+  openContestDetail(index, kind) {
+    const list = kind === 'banner' ? this.data.banners : this.data.recommends;
+    const item = list[Number(index)];
+    if (!item) return;
+    if (!item.contestId) {
+      wx.showToast({ title: '该赛事暂未收录', icon: 'none' });
+      return;
+    }
+    wx.navigateTo({ url: '/pages/contest/detail/detail?id=' + item.contestId });
   },
 
-  onRecommendTap() {
-    // 暂时跳竞赛库；以后想按赛事精确跳转再改这里
-    wx.switchTab({ url: '/pages/contest/contest' });
+  onBannerTap(e) {
+    this.openContestDetail(e.currentTarget.dataset.index, 'banner');
+  },
+
+  onRecommendTap(e) {
+    this.openContestDetail(e.currentTarget.dataset.index, 'recommend');
   },
 
   onShareAppMessage() {

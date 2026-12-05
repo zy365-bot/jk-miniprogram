@@ -185,7 +185,11 @@ async function addLog(params, ctx) {
   return { id: res._id };
 }
 
-/** 学习记录列表（学生看自己的，教师看全部或指定学生） */
+/**
+ * 学习记录列表（学生看自己的，教师看全部或指定学生）
+ * 云数据库单次 limit 上限约 100：size>100 时服务端分批拉取后合并，
+ * 让教师端一次拿到近 30 天的全部学生记录，不受单批上限截断。
+ */
 async function logList(params, ctx) {
   ctx.requireLogin();
   const { page = 1, size = 20, openid = '', keyword = '' } = params || {};
@@ -203,14 +207,30 @@ async function logList(params, ctx) {
 
   const col = db().collection('learning_logs');
   const countRes = await col.where(where).count();
-  const listRes = await col
-    .where(where)
-    .orderBy('createdAt', 'desc')
-    .skip((page - 1) * size)
-    .limit(size)
-    .get();
+  const total = countRes.total;
 
-  return { total: countRes.total, list: listRes.data, page, size };
+  const BATCH = 100;           // 单批上限，云数据库 limit 不能超过此值
+  const MAX_TOTAL = 1000;      // 安全上限，防止一次请求过大拖垮云函数
+  const safeSize = Math.max(0, Math.min(Number(size) || 0, MAX_TOTAL));
+  const safePage = Math.max(1, Number(page) || 1);
+  const skipBase = (safePage - 1) * safeSize;
+  const wantCount = Math.min(safeSize, Math.max(0, total - skipBase));
+
+  const list = [];
+  for (let fetched = 0; fetched < wantCount;) {
+    const batchSize = Math.min(BATCH, wantCount - fetched);
+    const res = await col
+      .where(where)
+      .orderBy('createdAt', 'desc')
+      .skip(skipBase + fetched)
+      .limit(batchSize)
+      .get();
+    if (!res.data.length) break;
+    list.push(...res.data);
+    fetched += res.data.length;
+  }
+
+  return { total, list, page: safePage, size: safeSize };
 }
 
 async function logDetail(params, ctx) {
